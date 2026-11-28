@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  body {
+    @apply bg-[#0b0d1f] text-[#f8fafc] antialiased selection:bg-[#6366f1]/30 selection:text-[#a5b4fc];
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0d1f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #312e81;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6366f1;
+}
+
+@layer utilities {
+  .fintech-card {
+    @apply bg-white/95 text-[#0f1021] border border-indigo-100/80 shadow-lg shadow-indigo-950/20;
+  }
+
+  .fintech-card-hover {
+    @apply transition-all duration-200 hover:shadow-xl hover:border-[#6366f1]/40 hover:-translate-y-0.5;
+  }
+}
