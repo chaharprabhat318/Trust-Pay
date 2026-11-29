@@ -31,7 +31,7 @@ function validateQRPayload(payload) {
 
     if (isNaN(payloadTime)) {
       errors.push('Invalid timestamp format');
-    } else if (now - payloadTime > fifteenMinutes) {
+    } else if (now - payloadTime > fifteenMinutes && !payload.staticMerchantQR) {
       errors.push('QR code has expired (older than 15 minutes)');
     } else if (payloadTime > now + 60000) {
       errors.push('QR code timestamp is in the future');

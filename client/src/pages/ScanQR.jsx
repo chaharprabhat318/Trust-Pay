@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
+import jsQR from 'jsqr';
 import {
   Camera,
   Upload,
@@ -94,6 +95,38 @@ export default function ScanQR() {
     }
   };
 
+  const decodeImageWithJsQR = (file) =>
+    new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'attemptBoth',
+          });
+          URL.revokeObjectURL(url);
+          if (code?.data) resolve(code.data);
+          else reject(new Error('No QR detected by jsQR'));
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Failed to load image'));
+      };
+      img.src = url;
+    });
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -101,9 +134,18 @@ export default function ScanQR() {
     setPaymentDone(null);
     try {
       await stopCamera();
-      const html5QrCode = new Html5Qrcode('qr-upload-temp');
-      const decodedText = await html5QrCode.scanFile(file, true);
-      html5QrCode.clear();
+      let decodedText = '';
+      try {
+        decodedText = await decodeImageWithJsQR(file);
+      } catch {
+        const html5QrCode = new Html5Qrcode('qr-upload-temp');
+        decodedText = await html5QrCode.scanFile(file, false);
+        try {
+          html5QrCode.clear();
+        } catch {
+          // ignore cleanup
+        }
+      }
       await runVerification(decodedText);
     } catch {
       toast.error('Could not read a valid QR code from this image.');
