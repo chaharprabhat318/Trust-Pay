@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { WifiOff, Wifi, RefreshCw } from 'lucide-react';
 import useOnlineStatus from '../hooks/useOnlineStatus';
 import { getPendingTransactions, processOfflineQueue } from '../services/offline';
@@ -9,22 +9,17 @@ export default function OfflineIndicator() {
   const { isOnline, wasOffline } = useOnlineStatus();
   const [pendingCount, setPendingCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
-  const syncingRef = useRef(false);
-  const retryCountRef = useRef(0);
 
   const refreshPending = useCallback(async () => {
     try {
       const pending = await getPendingTransactions();
       setPendingCount(pending.length);
-      if (pending.length === 0) retryCountRef.current = 0;
     } catch {
       setPendingCount(0);
     }
   }, []);
 
   const handleSync = useCallback(async () => {
-    if (syncingRef.current) return;
-    syncingRef.current = true;
     setSyncing(true);
     try {
       const result = await processOfflineQueue(async (txn) => {
@@ -40,31 +35,15 @@ export default function OfflineIndicator() {
         });
       });
       if (result.synced > 0) {
-        retryCountRef.current = 0;
         toast.success(`Synced & completed ${result.synced} offline payment(s)!`);
       }
       if (result.failed > 0) {
-        if (retryCountRef.current < 3) {
-          retryCountRef.current += 1;
-          setTimeout(() => {
-            if (navigator.onLine) handleSync();
-          }, 4000);
-        } else {
-          toast.error(`${result.failed} offline payment(s) could not sync.`);
-        }
+        toast.error(`${result.failed} offline payment(s) could not sync.`);
       }
       await refreshPending();
     } catch {
-      if (retryCountRef.current < 3) {
-        retryCountRef.current += 1;
-        setTimeout(() => {
-          if (navigator.onLine) handleSync();
-        }, 4000);
-      } else {
-        toast.error('Some offline transactions failed to sync.');
-      }
+      toast.error('Some offline transactions failed to sync.');
     } finally {
-      syncingRef.current = false;
       setSyncing(false);
     }
   }, [refreshPending]);
@@ -76,12 +55,10 @@ export default function OfflineIndicator() {
   }, [isOnline, refreshPending]);
 
   useEffect(() => {
-    if (!isOnline || pendingCount === 0) return;
-    const timer = setTimeout(() => {
+    if (isOnline && wasOffline && pendingCount > 0) {
       handleSync();
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, [isOnline, pendingCount, handleSync]);
+    }
+  }, [isOnline, wasOffline, pendingCount, handleSync]);
 
   if (isOnline && !wasOffline && pendingCount === 0) return null;
 
